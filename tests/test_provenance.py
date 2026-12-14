@@ -32,10 +32,10 @@ def test_catalog_from_command():
 
 
 def test_format_source(thresholds_data):
-    assert format_source(thresholds_data["SCA17_TBP"]["source"]) == "HAS - Volet 1 (02-2025)"
+    assert format_source(thresholds_data["SCA17_TBP"]["source"]) == "HAS - Volet 1 (01-2024)"
     assert format_source(thresholds_data["FRDA_FXN"]["source"]) == (
-        "HAS - Volet 1 (02-2025); Benkirane et al. (2025); "
-        "GeneReviews Friedreich Ataxia (NBK1281) (06-2025)"
+        "HAS - Volet 1 (01-2024); GeneReviews Friedreich Ataxia (NBK1281) (06-2025); "
+        "Benkirane et al., Genet Med (2025)"
     )
 
 
@@ -53,7 +53,7 @@ def test_cli_rows_carry_provenance(tmp_path):
         row = next(csv.DictReader(f, delimiter="\t"))
     assert row["trgt_version"] == "5.1.0"
     assert row["catalog"] == "panel_v3.bed"
-    assert row["thresholds_source"] == "HAS - Volet 1 (02-2025)"
+    assert row["thresholds_source"] == "HAS - Volet 1 (01-2024)"
     assert row["tgv_version"] and row["tgv_commit"]
     assert re.fullmatch(r"[0-9a-f]{64}", row["thresholds_sha256"])
 

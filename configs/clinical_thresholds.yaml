@@ -1,166 +1,231 @@
 # ===================================================================
-# COMMENT AJOUTER / MODIFIER UN TRID
+# clinical_thresholds.yaml — TGV clinical configuration, version 3
+# (12-2026)
 #
-# Le nom du bloc (ex : SCA1_ATXN1) doit correspondre EXACTEMENT
-# au TRID utilisé dans le BED/VCF TRGT.
-# S’il ne correspond pas, le locus ne sera pas chargé.
+# Interpretation rules of the 24 configured loci: motif groups,
+# counting mode, thresholds and genotype display.
 #
-# ===================================================================
-# 1) classification_mode :
+# Thresholds: laboratory reference table (10-2026), reviewed against
+# the sources below (12-2026). The sources of each locus are listed in
+# its 'source' block, which is exported with every result.
 #
-#   "simple" :
-#       → classification basée uniquement sur les seuils (thresholds).
-#
-#   "structural" :
-#       → structure_rules évaluées en premier.
-#       → si aucune règle ne s'applique → fallback automatique sur thresholds.
-#
-#   Remarque :
-#       - structural sans structure_rules = simple
-#       - simple ignore structure_rules
-#
-# ===================================================================
-# 2) repeat_mode : (construction TRGT → impacte la classification)
-#
-#   Contrôle la construction des répétitions TRGT dans motif_structure.py.
-#   Le total_repeats obtenu est utilisé ensuite par :
-#       - le calcul du génotype clinique
-#       - les thresholds
-#       - les structure_rules
-#
-#   "sum_with_interruptions" :
-#       → interruptions internes converties en m
-#       → total_repeats = repeats + m
-#
-#   "sum_without_interruptions" :
-#       → interruptions ignorées
-#       → m = 0
-#       → total_repeats = repeats
+# Abbreviations used in the comments:
+#   HAS V1        Haute Autorité de Santé, Détection de mutations par
+#                 expansion de nucléotides, Volet 1 (HD, FRDA,
+#                 SCA1/2/3/6/7/17, CANVAS), 01-2024.
+#                 https://has-sante.fr/upload/docs/application/pdf/2024-01/rapport_t731_detection_mutations_expansion_nucl_volet1.pdf
+#   HAS V2        Volet 2 (DM1/DM2, C9orf72 ALS-FTD, SBMA), 07-2024.
+#   HAS V3        Volet 3 (FMR1: fragile X, FXTAS, FXPOI), 02-2025.
+#   ACMG 2026     Guha et al., Genet Med 2026;28:102520 (Table 1).
+#   GR            GeneReviews (NBK number in each block).
+#   Erdmann 2026  Erdmann et al., Brain 2026;149:993–1006
+#                 (doi:10.1093/brain/awaf318).
+#   Mohren 2024   Mohren et al., Nat Commun 2024;15:7665
+#                 (doi:10.1038/s41467-024-52148-1).
+#   Heinzmann 2026  Heinzmann et al., Neurology 2026;106:e214404
+#                 (doi:10.1212/WNL.0000000000214404).
+#   Benkirane 2025  Benkirane et al., Genet Med 2025;27:101588
+#                 (doi:10.1016/j.gim.2025.101588).
+#   Hobara 2025   Hobara et al., J Neurol Neurosurg Psychiatry
+#                 2025;96:140–149 (doi:10.1136/jnnp-2024-333403).
+#   Ishikawa 2023 Ishikawa, J Hum Genet 2023;68:153–156
+#                 (doi:10.1038/s10038-022-01091-4).
+#   STRchive      dashnowlab/STRchive, data/STRchive-loci.json.
 #
 # ===================================================================
-# 3) genotype_display : (affichage du génotype)
+# README
 #
-#   Contrôle UNIQUEMENT la façon dont le génotype est AFFICHÉ
-#   dans orchestrator.py.
+# -------------------------------------------------------------------
+# 0) Adding or editing a locus
 #
-#   Toujours un seul motif est affiché.
+#   The block name (e.g. SCA1_ATXN1) must match the TRID of the TRGT
+#   BED/VCF. Otherwise, configs/trid_aliases.yaml can map a catalogue
+#   TRID to a block (e.g. ATXN1: SCA1_ATXN1 for the public TRGT
+#   catalogue). A locus without a block has no clinical classification.
 #
-#   "pathogenic_only" :
-#       → affiche uniquement le génotype du groupe gagnant
-#       → n'affiche PAS le motif principal
+#   Motifs of this file may differ from those of the BED by a rotation
+#   (CAG / AGC / GCA): TGV matches them and logs it. A motif absent from
+#   the BED is never counted by TRGT: a group made only of such motifs
+#   stays at 0.
 #
-#   "pathogenic_with_motif" :
-#       → affiche le génotype du groupe gagnant
-#       → affiche AUSSI le motif principal du groupe gagnant
+# -------------------------------------------------------------------
+# 1) classification_mode
 #
-#   "full_with_others" :
-#       → si le groupe gagnant a un label clinique strictement supérieur au label minimal :
-#             affiche le génotype + motif du groupe gagnant
-#         sinon :
-#             compare le groupe gagnant et les autres groupes sur le nombre de répétitions
-#             prend celui qui a le plus de répétitions et affiche son génotype + motif
-#       → affiche ensuite les autres groupes (génotype + motif) séparés par "/"
-
+#   "simple"     → classification on thresholds only.
+#   "structural" → structure_rules are evaluated first; if no rule
+#                  applies, thresholds are used.
 #
-# ===================================================================
-# 4) orientation :
+#   Notes:
+#     - structural without structure_rules = simple;
+#     - simple ignores structure_rules (warning at load time);
+#     - a rule that tests 'interruptions' requires
+#       repeat_mode = "sum_with_interruptions". With
+#       "sum_without_interruptions", no interruption is detected: a rule
+#       'interruptions: true' never applies, a rule
+#       'interruptions: false' always applies.
 #
-#   "FW" ou "RC"
+# -------------------------------------------------------------------
+# 2) repeat_mode: the repeat count that is classified (thresholds and
+#    structure_rules) and displayed
 #
-#   → Orientation logique choisie pour définir motifs et seuils.
-#   → Ne dépend pas du sens biologique.
+#   In both modes, the TRGT counts (FORMAT/MC) of all motifs of the
+#   group are summed over the whole allele. This is NOT the length of
+#   the longest pure segment.
 #
-# ===================================================================
-# 5) motif_properties :
+#   "sum_with_interruptions":
+#       total = motifs of the group + m, where m = cumulative length (bp)
+#       of the internal interruptions / motif length, rounded to the
+#       nearest integer (halves up).
+#       Internal interruption = any segment outside the group (another
+#       motif of the BED or unsegmented sequence) between the first and
+#       the last segment of the group. Flanking sequences are not
+#       counted.
 #
-#   pure_only :
-#       → Contrôle UNIQUEMENT l'affichage du génotype.
-#       → Ne modifie pas la classification.
+#   "sum_without_interruptions":
+#       total = motifs of the group only (m = 0, no interruption
+#       detected).
 #
-#       - true  → notation enrichie : "27 (29)"
-#       - false → notation simple : "27"
+#   Groups of motifs of different lengths (e.g. FRDA: GAA, GAAA,
+#   GAAGAAA): longer motifs are converted into units of the shortest
+#   motif (GAAA ≈ 4/3 GAA).
 #
-#   motif_groups :
-#       → Définit les groupes TRGT utilisés pour :
-#           - la construction TRGT
-#           - la classification clinique
-#           - la sélection du groupe gagnant
+#   This file uses sum_with_interruptions where thresholds come from
+#   size measurements (fragment analysis, Southern blot), which count the
+#   whole tract, and sum_without_interruptions where the source defines
+#   the pathogenic motif itself (e.g. FGF14 GAA, RFC1 motifs, SCA31
+#   TGGAA, SCA37 ATTTC, SCA4 uninterrupted GGC).
 #
-#       Exemple :
-#           CAG_CAA: ["CAG", "CAA"]
+# -------------------------------------------------------------------
+# 3) genotype_display: how the genotype is displayed (not classified)
 #
-# ===================================================================
-# 6) thresholds :
+#   One number per allele; "/" separates the two alleles.
+#
+#   "pathogenic_only"       → repeat count of the winning group.
+#   "pathogenic_with_motif" → count + main motif of the winning group
+#                             (motif not displayed with pure_only: true).
+#   "full_with_others"      → count + motif. If the winning group has the
+#                             lowest label (or is unclassified), the
+#                             catalogue motif OUTSIDE the winning group
+#                             with the most repeats is displayed instead
+#                             when it has more (e.g. RFC1 "11 (AAAAG)").
+#                             Other groups are not displayed.
+#
+# -------------------------------------------------------------------
+# 4) orientation: "FW" or "RC"
+#
+#   Strand in which the motifs and thresholds of this file are written,
+#   relative to the + strand of the BED:
+#     - FW: motifs of the BED as they are;
+#     - RC: TGV reverse-complements the sequence, the segmentation (MS)
+#       and the TRGT motifs before classification; the motifs of this
+#       file are written in that orientation.
+#   Use the orientation in which the clinical reference describes the
+#   motif (usually that of the gene).
+#
+# -------------------------------------------------------------------
+# 5) motif_properties
+#
+#   motif_groups: groups of TRGT motifs classified separately; the
+#       winning group is chosen with label_priority (section 7).
+#       Example: CAG_CAA: ["CAG", "CAA"]
+#   pathogenic_motifs: marking (●) in the interface and the HTML report
+#       only. No effect on classification.
+#   protective_motifs, uncertain_motifs: read, not used.
+#   pure_only: display only.
+#       - true  → "pure (total)", e.g. "27 (29)": motifs of the group
+#                 without, then with interruptions;
+#       - false → "27".
+#       Classification uses the count set by repeat_mode.
+#
+# -------------------------------------------------------------------
+# 6) thresholds
 #
 #   thresholds:
 #       GROUP_ID:
-#           LABEL: [min, max] | null
+#           LABEL: [min, max]        # null = unbounded
 #
-#   → Définissent les labels cliniques par groupe.
-#   → Tous les GROUP_ID doivent être définis.
-#   → Bornes inclusives. Les plages d'un groupe doivent couvrir
-#     0 → ∞ sans trou ni chevauchement : toute valeur hors plage
-#     ou dans un chevauchement est classée 'unclassified'.
-#   → "ambiguous" = signification incertaine (VSI).
+#   → One block per GROUP_ID of motif_groups (error otherwise).
+#   → Bounds are inclusive. The ranges of a group must cover 0 → ∞
+#     without gap or overlap: a value outside every range, or in two
+#     ranges, is classified 'unclassified' (never 'normal'), and the
+#     validator warns at load time.
+#   → Each label must appear in label_priority (load error otherwise).
+#     One range per label and per group.
+#
+# -------------------------------------------------------------------
+# 7) label_priority
+#
+#   Order of the labels. Used to choose the winning group of a locus
+#   with several groups (RFC1), and to list the labels offered for a
+#   manual change in the interface.
+#
+#   Winning group:
+#     1. the label of highest priority wins;
+#     2. at equal priority, the group with more repeats;
+#     3. at equal repeats, the order of motif_groups in this file.
+#   'unclassified' ranks just above the lowest label: an unclassified
+#   group is never hidden by a 'normal' group.
+#
+# -------------------------------------------------------------------
+# 8) structure_rules (optional, classification_mode = "structural")
+#
+#   GROUP_ID:
+#       - conditions:
+#             repeat_range: [min, max]     # null = unbounded
+#             interruptions: true | false  # optional
+#             classification: "label"
+#
+#   → Evaluated before thresholds; the first matching rule wins.
+#   → 'interruptions: true' = at least one internal interruption in the
+#     sense of section 2, whatever its motif (TGV cannot restrict it to
+#     a given motif, e.g. CAT for SCA1).
+#   → repeat_range applies to the same count as thresholds (the one set
+#     by repeat_mode).
+#
+# -------------------------------------------------------------------
+# 9) source
+#
+#   source:
+#       document: "name"            # or documents: [{name, version}, ...]
+#       version: "MM-YYYY"
+#   → Exported with every result (thresholds_source column).
+#
+# -------------------------------------------------------------------
+# 10) inheritance
+#
+#   inheritance: ["AD"] | ["AR"] | ["XL"] | ["AD", "AR"]
+#   → Mode(s) of inheritance, the first being the main one (AD, AR, XL,
+#     as in ACMG 2026).
+#   → Does not change the classification, which is made allele by
+#     allele. Used to read the genotype: at an AR locus,
+#     "normal / pathogenic" = heterozygous carrier.
 #
 # ===================================================================
-# 7) label_priority :
+# Labels
 #
-#   Détermine l'ordre clinique global des labels.
-#
-#   → Utilisé pour départager les GROUP_ID lorsque plusieurs labels
-#     sont possibles pour un même TRID.
-#
-#   → Fonctionne AVANT l’ordre des motif_groups.
-#
-#   → Règle de sélection :
-#         1. Le groupe ayant le label avec la priorité la plus élevée gagne.
-#         2. En cas d’égalité de priorité :
-#                → l’ordre d’écriture des motif_groups dans le YAML
-#                  sert de second critère.
-#
-#   Exemple :
-#       normal < intermediate < pathogenic_incomplete < pathogenic < pathogenic_complete
-#
-# ===================================================================
-# 8) structure_rules : (optionnel)
-#
-#   → Évaluées AVANT les thresholds si classification_mode = structural.
-#   → La première règle valide gagne.
-#   → En cas de chevauchement, l'ordre fait foi.
-#
-#   Exemple :
-#       GROUP_ID:
-#           - conditions:
-#                 repeat_range: [min, max]
-#                 interruptions: true/false
-#                 classification: "label"
-#
-# ===================================================================
-
-#   label_priority :
-#       → Ordre de priorité numérique associé aux statuts cliniques.
-#         Permet de hiérarchiser, trier ou filtrer les résultats selon leur
-#         degré de gravité (de 0 pour "normal" à 6 pour "pathogenic_complete").
-#
+#   normal                 normal allele
+#   ambiguous              uncertain significance
+#   intermediate           intermediate (mutable normal, grey zone)
+#   premutation            premutation (FMR1, DMPK)
+#   pathogenic_incomplete  pathogenic, incomplete penetrance
+#   pathogenic             pathogenic (penetrance not specified)
+#   pathogenic_complete    pathogenic, complete penetrance
 # ===================================================================
 
 label_priority:
-    "normal" : 0
-    "ambiguous" : 1
+    "normal": 0
+    "ambiguous": 1
     "intermediate": 2
     "premutation": 3
     "pathogenic_incomplete": 4
     "pathogenic": 5
     "pathogenic_complete": 6
 
-
 # ===================================================================
-
-#   low_depth_threshold :
-#       → Seuil de profondeur (profondeur de lecture / DP) minimal 
-#         en dessous duquel le locus est signalé comme "Couverture faible. Peut etre vide or None
-#
+#   low_depth_threshold: minimum number of reads per allele (TRGT
+#   FORMAT/SD). An allele below it is flagged "Couverture faible" (low
+#   coverage). For a homozygous call, the SD of the two alleles are
+#   summed before comparison. Empty (null) = flag disabled.
 # ===================================================================
 
 low_depth_threshold: 50
@@ -169,10 +234,18 @@ low_depth_threshold: 50
 
 
 SCA1_ATXN1:
+    # CAG + CAA, interruptions included. 39–44 repeats: intermediate if
+    # interrupted (HAS V1: 36–44 with CAT interruptions), complete
+    # penetrance otherwise. TGV counts any interruption, not only CAT
+    # (README §8).
     source:
-        document: "HAS - Volet 1"
-        version: "02-2025"
+        documents:
+            - name: "HAS - Volet 1"
+              version: "01-2024"
+            - name: "GeneReviews SCA1 (NBK1184)"
+              version: "02-2023"
 
+    inheritance: ["AD"]
     classification_mode: "structural"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
@@ -189,14 +262,14 @@ SCA1_ATXN1:
         CAG_CAA:
             "normal": [0, 38]
             "pathogenic_complete": [45, null]
-            # 39–44 : couvert par les structure_rules ci-dessous.
+            # 39–44: covered by structure_rules.
 
     structure_rules:
         CAG_CAA:
             - conditions:
                 repeat_range: [39, 44]
                 interruptions: true
-                classification: "normal"
+                classification: "intermediate"
 
             - conditions:
                 repeat_range: [39, 44]
@@ -207,8 +280,9 @@ SCA1_ATXN1:
 SCA2_ATXN2:
     source:
         document: "HAS - Volet 1"
-        version: "02-2025"
+        version: "01-2024"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
@@ -225,7 +299,7 @@ SCA2_ATXN2:
         CAG_CAA:
             "normal": [0, 31]
             "intermediate": [32, 34]
-            "pathogenic_complete": [35, null]
+            "pathogenic": [35, null]
 
     structure_rules: []
 
@@ -233,8 +307,9 @@ SCA2_ATXN2:
 SCA3_ATXN3:
     source:
         document: "HAS - Volet 1"
-        version: "02-2025"
+        version: "01-2024"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
@@ -251,7 +326,7 @@ SCA3_ATXN3:
         CAG_CAA:
             "normal": [0, 44]
             "intermediate": [45, 59]
-            "pathogenic_complete": [60, null]
+            "pathogenic": [60, null]
 
     structure_rules: []
 
@@ -259,13 +334,14 @@ SCA3_ATXN3:
 SCA6_CACNA1A:
     source:
         document: "HAS - Volet 1"
-        version: "02-2025"
+        version: "01-2024"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
     orientation: "RC"
-        
+
     motif_properties:
         pathogenic_motifs: ["CAG", "CAA"]
         pure_only: false
@@ -286,10 +362,11 @@ SCA7_ATXN7:
     source:
         documents:
             - name: "HAS - Volet 1"
-              version: "02-2025"
+              version: "01-2024"
             - name: "GeneReviews SCA7 (NBK1256)"
               version: "07-2020"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
@@ -304,7 +381,6 @@ SCA7_ATXN7:
 
     thresholds:
         CAG_CAA:
-            # 20–27 : trou HAS (normal 4–19) comblé en "normal" selon GeneReviews.
             "normal": [0, 27]
             "intermediate": [28, 33]
             "pathogenic_incomplete": [34, 35]
@@ -316,13 +392,14 @@ SCA7_ATXN7:
 SCA17_TBP:
     source:
         document: "HAS - Volet 1"
-        version: "02-2025"
-    
+        version: "01-2024"
+
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
     orientation: "FW"
-        
+
     motif_properties:
         pathogenic_motifs: ["CAG", "CAA"]
         pure_only: false
@@ -340,15 +417,22 @@ SCA17_TBP:
 
 
 SCA27B_FGF14:
+    # GAA only, summed over the allele (GR: non-GAA-pure expansions are
+    # likely not pathogenic); not the longest pure segment (README §2).
+    # Intermediate 180–249 ("intermediate FGF14 alleles", Erdmann 2026;
+    # uninterrupted GAA expansions enriched in patients from 180–200,
+    # Mohren 2024); incomplete penetrance 250–300; complete penetrance
+    # above 300 (Erdmann 2026, Mohren 2024).
     source:
         documents:
-            - name: "Erdmann et al"
-              version: "2025"
-            # Comptage : seul le GAA compte (« Non-GAA-pure repeat expansions in FGF14
-            # are likely not pathogenic ») → interruptions exclues du total.
+            - name: "Erdmann et al., Brain"
+              version: "2026"
+            - name: "Mohren et al., Nat Commun"
+              version: "2024"
             - name: "GeneReviews GAA-FGF14 Ataxia (NBK599589)"
               version: "01-2024"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "full_with_others"
@@ -363,8 +447,8 @@ SCA27B_FGF14:
 
     thresholds:
         GAA:
-            "normal": [0, 199]
-            "intermediate": [200, 249]
+            "normal": [0, 179]
+            "intermediate": [180, 249]
             "pathogenic_incomplete": [250, 300]
             "pathogenic_complete": [301, null]
 
@@ -372,13 +456,12 @@ SCA27B_FGF14:
 
 
 SCA36_NOP56:
+    # 15–649 repeats: uncertain significance (GR SCA36).
     source:
-        documents:
-            - name: "Erdmann et al"
-              version: "2025"
-            - name: "GeneReviews SCA36 (NBK231880)"
-              version: "08-2014"
+        document: "GeneReviews SCA36 (NBK231880)"
+        version: "08-2014"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
@@ -394,24 +477,29 @@ SCA36_NOP56:
     thresholds:
         GGCCTG:
             "normal": [0, 14]
-            # 15–649 : signification incertaine selon GeneReviews.
             "ambiguous": [15, 649]
-            "pathogenic_complete": [650, null]
+            "pathogenic": [650, null]
 
     structure_rules: []
 
 
 FRDA_FXN:
+    # GAA + GAAA + GAAGAAA, interruptions included (README §2): an
+    # internal (GAAGGA)n run is counted in GAA equivalents.
+    # Pathogenic threshold 90 GAA: laboratory choice, the EFNS value
+    # reported by HAS V1 (Table 8), which takes 66 from GR as its main
+    # source and also cites 70 (PNDS). GR FRDA and ACMG 2026 use 66:
+    # alleles of 66–89 units are classified intermediate here.
     source:
         documents:
             - name: "HAS - Volet 1"
-              version: "02-2025"
-            - name: "Benkirane et al."
-              version: "2025"
-            # Seuils : normal 5–33, intermédiaire (normal mutable) 34–65, pleine pénétrance ≥ 66
+              version: "01-2024"
             - name: "GeneReviews Friedreich Ataxia (NBK1281)"
               version: "06-2025"
+            - name: "Benkirane et al., Genet Med"
+              version: "2025"
 
+    inheritance: ["AR"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
@@ -428,20 +516,31 @@ FRDA_FXN:
     thresholds:
         GAA_GAAA_GAAGAAA:
             "normal": [0, 33]
-            "intermediate": [34, 65]
-            "pathogenic_complete": [66, null]
+            "intermediate": [34, 89]
+            "pathogenic_complete": [90, null]
 
     structure_rules: []
 
 
 CANVAS_RFC1:
+    # One group per motif, interruptions not counted; the group with the
+    # highest label wins (README §7). Recessive: classification allele by
+    # allele ("normal / pathogenic" = carrier).
+    # AAGGG, ACAGG, AGGGC: intermediate 150–199 (HAS V1: patients from
+    # 152 units, threshold not precisely determined), pathogenic from
+    # 200. ACAGG and AGGGC take the AAGGG thresholds (no published
+    # threshold found).
+    # AAAGG: pathogenic from 500 (Erdmann 2026: pathogenic above 500 units).
+    # (AAAGG)10–25(AAGGG)exp (Maori configuration): classified through
+    # its AAGGG group.
     source:
         documents:
             - name: "HAS - Volet 1"
-              version: "02-2025"
-            - name: "Erdmann et al."
-              version: "2025"
+              version: "01-2024"
+            - name: "Erdmann et al., Brain"
+              version: "2026"
 
+    inheritance: ["AR"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "full_with_others"
@@ -457,24 +556,24 @@ CANVAS_RFC1:
             ACAGG: ["ACAGG"]
             AGGGC: ["AGGGC"]
 
-    # Récessif : classification allèle par allèle ("normal / pathogenic" = porteur).
-    # Plages "normal" ajoutées sous chaque seuil pathogène (allèle de référence
-    # (AAAAG)n → 0 pour ces quatre motifs).
     thresholds:
         AAAGG:
             "normal": [0, 499]
             "pathogenic": [500, null]
 
         AAGGG:
-            "normal": [0, 199]
+            "normal": [0, 149]
+            "intermediate": [150, 199]
             "pathogenic": [200, null]
 
         ACAGG:
-            "normal": [0, 199]
+            "normal": [0, 149]
+            "intermediate": [150, 199]
             "pathogenic": [200, null]
 
         AGGGC:
-            "normal": [0, 199]
+            "normal": [0, 149]
+            "intermediate": [150, 199]
             "pathogenic": [200, null]
 
     structure_rules: []
@@ -483,8 +582,9 @@ CANVAS_RFC1:
 FTDALS1_C9orf72:
     source:
         document: "HAS - Volet 2"
-        version: "02-2025"
+        version: "07-2024"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
@@ -499,18 +599,24 @@ FTDALS1_C9orf72:
 
     thresholds:
         GGGGCC:
-            "normal": [0, 19]
-            "intermediate": [20, 30]
-            "pathogenic_complete": [31, null]
+            "normal": [0, 24]
+            "intermediate": [25, 29]
+            "pathogenic": [30, null]
 
     structure_rules: []
 
 
 FXS_FMR1:
+    # CGG, AGG interruptions included in the total (FMR1 convention).
+    # In an ataxia panel, the premutation (55–200) is the causal
+    # anomaly of FXTAS (HAS V3).
+    # TRGT assumes an XX karyotype unless one is given: a male sample is
+    # then genotyped with two identical alleles.
     source:
-        document: "HAS - Volet 2"
+        document: "HAS - Volet 3"
         version: "02-2025"
 
+    inheritance: ["XL"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
@@ -518,8 +624,6 @@ FXS_FMR1:
 
     motif_properties:
         pathogenic_motifs: ["CGG"]
-        # Motif non pathogène : AGG (interruptions ; présent dans le BED).
-        # Ancienne clé 'non_pathogenic_motifs' retirée : inconnue du code.
         pure_only: true
 
         motif_groups:
@@ -530,22 +634,18 @@ FXS_FMR1:
             "normal": [0, 44]
             "intermediate": [45, 54]
             "premutation": [55, 200]
-            # Mutation complète : > 200 CGG (GeneReviews FMR1, 05-2024).
-            "pathogenic_complete": [201, null]
+            "pathogenic": [201, null]
 
     structure_rules: []
 
 
 OPDM1_LRP12:
+    # CGG. Hobara 2025: 50–152 CGG in inherited peripheral neuropathy.
     source:
-        documents:
-            - name: "Yu et al."
-              version: "2021"
-            - name: "Xi et al."
-              version: "2020"
-            - name: "JNNP – OPDM classification"
-              version: "2024"
+        document: "Hobara et al., J Neurol Neurosurg Psychiatry"
+        version: "2025"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
@@ -560,26 +660,32 @@ OPDM1_LRP12:
 
     thresholds:
         CGG:
-            "normal": [0, 40]
-            "intermediate": [41, 75]
+            "normal": [0, 49]
+            "pathogenic_incomplete": [50, 75]
             "pathogenic_complete": [76, null]
 
     structure_rules: []
 
 
-# ======================== Recherche ==============================
+# ========================= Research loci ==========================
 #
-# Seuils : table interne du laboratoire.
-# Écarts avec la littérature : voir seuils_reference_a_discuter.csv.
-# TRID et motifs vérifiés contre le BED du laboratoire (après orientation).
+# Thresholds: laboratory reference table (10-2026). TRIDs and motifs
+# checked against the laboratory BED (after orientation).
 #
 # ===================================================================
 
 SCA10_ATXN10:
+    # ATTCT only: the BED declares ATTCT alone, so ATTCC is not counted.
+    # GR SCA10 gives overlapping ranges (reduced penetrance 280–850, full
+    # penetrance 800–4,500): 800 is classified complete penetrance.
     source:
-        document: "Interne"
-        version: "08-2026"
+        documents:
+            - name: "GeneReviews SCA10 (NBK1175)"
+              version: "09-2019"
+            - name: "Erdmann et al., Brain"
+              version: "2026"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "pathogenic_only"
@@ -589,45 +695,36 @@ SCA10_ATXN10:
         pathogenic_motifs: ["ATTCT"]
         pure_only: false
 
-        # ⚠ ATTGT et TTTCT ne figurent pas dans le BED (MOTIFS=ATTCT) :
-        #   TRGT ne les compte pas, ces deux groupes restent à 0 tant que
-        #   le BED n'est pas modifié.
         motif_groups:
             ATTCT: ["ATTCT"]
-            ATTGT: ["ATTGT"]
-            TTTCT: ["TTTCT"]
 
     thresholds:
-        # Table : normal < 30, pathogène > 799.
         ATTCT:
-            "normal": [0, 29]
-            "intermediate": [30, 799]
-            "pathogenic": [800, null]
-
-        # Table : VSI.
-        ATTGT:
-            "normal": [0, 29]
-            "ambiguous": [30, null]
-
-        TTTCT:
-            "normal": [0, 29]
-            "ambiguous": [30, null]
+            "normal": [0, 32]
+            "intermediate": [33, 279]
+            "pathogenic_incomplete": [280, 799]
+            "pathogenic_complete": [800, null]
 
     structure_rules: []
 
 
 SCA12_PPP2R2B:
+    # CAG in the orientation of the gene (BED: GCT → RC = AGC, a rotation
+    # of CAG).
     source:
-        document: "Interne"
-        version: "08-2026"
+        documents:
+            - name: "ACMG Points to Consider (Guha et al., Genet Med)"
+              version: "2026"
+            - name: "Erdmann et al., Brain"
+              version: "2026"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "pathogenic_only"
     orientation: "RC"
 
     motif_properties:
-        # Table : CAG (sens du gène). BED : GCT → RC = AGC (rotation de CAG).
         pathogenic_motifs: ["AGC"]
         pure_only: false
 
@@ -635,20 +732,24 @@ SCA12_PPP2R2B:
             AGC: ["AGC"]
 
     thresholds:
-        # Table : normal < 33, pathogène > 50.
         AGC:
-            "normal": [0, 32]
-            "intermediate": [33, 50]
+            "normal": [0, 31]
+            "intermediate": [32, 42]
+            "pathogenic_incomplete": [43, 50]
             "pathogenic": [51, null]
 
     structure_rules: []
 
 
 SCA31_BEAN1:
+    # TGGAA only: the pathogenic motif within the (TAAAA)n insertion,
+    # never observed in controls (Ishikawa 2023). Benign motifs (TAAAA,
+    # TAGAA…) are not counted.
     source:
-        document: "Interne"
-        version: "08-2026"
+        document: "Ishikawa, J Hum Genet"
+        version: "2023"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "pathogenic_only"
@@ -656,28 +757,27 @@ SCA31_BEAN1:
 
     motif_properties:
         pathogenic_motifs: ["TGGAA"]
-        # Motifs bénins (table) : TAAAA, TAGAA. BED : TAGAA, AATAA (rotation de TAAAA).
-        # Ancienne clé 'benign_motifs' retirée : inconnue du code.
         pure_only: false
 
         motif_groups:
             TGGAA: ["TGGAA"]
 
     thresholds:
-        # Table : normal < 109, pathogène > 500.
         TGGAA:
             "normal": [0, 108]
-            "intermediate": [109, 500]
-            "pathogenic": [501, null]
+            "intermediate": [109, 499]
+            "pathogenic": [500, null]
 
     structure_rules: []
 
 
 DRPLA_ATN1:
+    # CAG only.
     source:
-        document: "Interne"
-        version: "08-2026"
+        document: "GeneReviews DRPLA (NBK1491)"
+        version: "09-2023"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "pathogenic_only"
@@ -691,27 +791,31 @@ DRPLA_ATN1:
             CAG: ["CAG"]
 
     thresholds:
-        # Table : normal < 23, pathogène > 48.
         CAG:
-            "normal": [0, 22]
-            "intermediate": [23, 48]
-            "pathogenic": [49, null]
+            "normal": [0, 27]
+            "intermediate": [28, 35]
+            "pathogenic_incomplete": [36, 47]
+            "pathogenic_complete": [48, null]
 
     structure_rules: []
 
 
 SCA37_DAB1:
+    # ATTTC only. TGV does not check that the ATTTC run lies within the
+    # ATTTT tract (typical pattern [(ATTTT)7–400(ATTTC)31–79(ATTTT)58–420],
+    # Erdmann 2026).
     source:
-        document: "Interne"
-        version: "08-2026"
+        document: "Erdmann et al., Brain"
+        version: "2026"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "pathogenic_only"
     orientation: "RC"
 
     motif_properties:
-        # Motif bénin (table) : ATTTT. BED : AAAAT, GAAAT → RC = ATTTT, ATTTC.
+        # Benign motif: ATTTT. BED: AAAAT, GAAAT → RC = ATTTT, ATTTC.
         pathogenic_motifs: ["ATTTC"]
         pure_only: false
 
@@ -719,8 +823,6 @@ SCA37_DAB1:
             ATTTC: ["ATTTC"]
 
     thresholds:
-        # Table : normal < 30, pathogène > 30. La valeur 30 reste "normal" :
-        # pathogène ≥ 31 ATTTC (GeneReviews SCA37, cité par STRchive).
         ATTTC:
             "normal": [0, 30]
             "pathogenic": [31, null]
@@ -729,12 +831,14 @@ SCA37_DAB1:
 
 
 SCA8_ATXN8OS:
-    # ATXN8 (CAG) et ATXN8OS (CTG) : même locus, lu sur les deux brins.
-    # Un seul enregistrement dans le BED (MOTIFS=CTA,CTG) → un seul bloc.
+    # ATXN8 (CAG) and ATXN8OS (CTG): one locus read on both strands, one
+    # BED record (MOTIFS=CTA,CTG). Repeat length = CTA + CTG, as for
+    # PCR-based methods (GR SCA8, Erdmann 2026).
     source:
-        document: "Interne"
-        version: "08-2026"
+        document: "GeneReviews SCA8 (NBK1268)"
+        version: "04-2021"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "pathogenic_only"
@@ -745,23 +849,26 @@ SCA8_ATXN8OS:
         pure_only: false
 
         motif_groups:
-            CTG: ["CTG"]
+            CTA_CTG: ["CTA", "CTG"]
 
     thresholds:
-        # Table : normal < 38, pathogène > 70 (CTG seul).
-        CTG:
-            "normal": [0, 37]
-            "intermediate": [38, 70]
-            "pathogenic": [71, null]
+        CTA_CTG:
+            "normal": [0, 50]
+            "intermediate": [51, 53]
+            "pathogenic_incomplete": [54, 71]
+            "pathogenic_complete": [72, null]
 
     structure_rules: []
 
 
 NIID_NOTCH2NLC:
+    # GGC only. Paralogous genes (NOTCH2, NOTCH2NL): check the alignment
+    # of expanded reads.
     source:
-        document: "Interne"
-        version: "08-2026"
+        document: "PanelApp Australia NOTCH2NLC_NIID_GGC"
+        version: "09-2026"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "pathogenic_only"
@@ -775,27 +882,29 @@ NIID_NOTCH2NLC:
             GGC: ["GGC"]
 
     thresholds:
-        # Table : normal < 42, pathogène > 59.
         GGC:
-            "normal": [0, 41]
-            "intermediate": [42, 59]
+            "normal": [0, 40]
+            "intermediate": [41, 59]
             "pathogenic": [60, null]
 
     structure_rules: []
 
 
 SCA4_ZFHX3:
+    # GGC only, interruptions not counted (GR SCA4: pathogenic = 42 or
+    # more uninterrupted GGC); summed over the allele (README §2).
     source:
-        document: "Interne"
-        version: "08-2026"
+        document: "GeneReviews SCA4 (NBK610215)"
+        version: "2024"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "pathogenic_only"
     orientation: "RC"
 
     motif_properties:
-        # BED : GCC → RC = GGC (sens du gène).
+        # BED: GCC → RC = GGC (orientation of the gene).
         pathogenic_motifs: ["GGC"]
         pure_only: false
 
@@ -803,34 +912,39 @@ SCA4_ZFHX3:
             GGC: ["GGC"]
 
     thresholds:
-        # Table : normal < 23, pathogène > 449.
-        # ⚠ Expansions SCA4 publiées : 46–74 GGC (voir CSV).
         GGC:
-            "normal": [0, 22]
-            "intermediate": [23, 449]
-            "pathogenic": [450, null]
+            "normal": [0, 30]
+            "intermediate": [31, 41]
+            "pathogenic": [42, null]
 
     structure_rules: []
 
 
 HD_HTT:
+    # Thresholds apply to the uninterrupted CAG tract (HAS V1, GR HD).
+    # With sum_with_interruptions, the canonical allele (CAG)n-CAA-CAG
+    # counts n + 2 (the CAA and the last CAG): structure_rules shift the
+    # bounds by + 2 for interrupted alleles, and thresholds apply as they
+    # are to uninterrupted alleles (loss of the CAA). An allele with a
+    # duplicated CAA-CAG is overestimated by 2 (conservative direction).
+    # Sequence variants of the repeat modify onset and progression in
+    # carriers of 36–42 CAG (Heinzmann 2026); TGV does not assess them.
+    # The downstream CCG tract is outside the group and not counted.
     source:
-        document: "Interne"
-        version: "08-2026"
+        documents:
+            - name: "HAS - Volet 1"
+              version: "01-2024"
+            - name: "GeneReviews Huntington Disease (NBK1305)"
+              version: "02-2026"
+            - name: "Heinzmann et al., Neurology"
+              version: "2026"
 
-    classification_mode: "simple"
+    inheritance: ["AD"]
+    classification_mode: "structural"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
     orientation: "FW"
 
-    # Table : CAG + CAA. Le BED ne déclare pas de motif CAA (MOTIFS=CAG,CCG) :
-    # le CAA de la structure (CAG)n-CAA-CAG est une interruption interne au
-    # groupe CAG. En mode sum_with_interruptions, il est ajouté au total
-    # (total = CAG + CAA ≈ CAG pur + 2 sur un allèle canonique).
-    # ⚠ Les seuils GeneReviews portent sur le CAG pur (voir CSV).
-    # ⚠ À calibrer sur un échantillon de taille connue : le résultat dépend
-    #   de la segmentation TRGT (MS) du CAG isolé qui suit le CAA.
-    # Tract CCG en aval (interruptions CCG/CGC de la table) : hors groupe, non compté.
     motif_properties:
         pathogenic_motifs: ["CAG"]
         pure_only: false
@@ -838,30 +952,58 @@ HD_HTT:
         motif_groups:
             CAG: ["CAG"]
 
+    # Uninterrupted alleles (count = uninterrupted CAG).
     thresholds:
-        # Table : normal < 27, pathogène > 35.
         CAG:
             "normal": [0, 26]
             "intermediate": [27, 35]
-            "pathogenic": [36, null]
+            "pathogenic_incomplete": [36, 39]
+            "pathogenic_complete": [40, null]
 
-    structure_rules: []
+    # Interrupted (canonical) alleles: count = uninterrupted CAG + 2.
+    structure_rules:
+        CAG:
+            - conditions:
+                repeat_range: [0, 28]
+                interruptions: true
+                classification: "normal"
+
+            - conditions:
+                repeat_range: [29, 37]
+                interruptions: true
+                classification: "intermediate"
+
+            - conditions:
+                repeat_range: [38, 41]
+                interruptions: true
+                classification: "pathogenic_incomplete"
+
+            - conditions:
+                repeat_range: [42, null]
+                interruptions: true
+                classification: "pathogenic_complete"
+
 
 OPMD_PABPN1:
+    # GCN: all alanine codons (BED: MOTIFS=GCN, N = A/C/G/T), the unit of
+    # clinical ranges (GR OPMD); Coriell reports GCG repeats.
+    # ACMG 2026: normal ≤ 10, pathogenic 11–18 (upper bound left open
+    # here). AD + AR: GCN11 is mostly pathogenic when biallelic
+    # (STRchive).
     source:
         documents:
+            - name: "ACMG Points to Consider (Guha et al., Genet Med)"
+              version: "2026"
             - name: "GeneReviews OPMD (NBK1126)"
-              version: "10-2020"
-            - name: "STRchive opmd_pabpn1"
-              version: "10-2026"
+              version: "11-2026"
 
+    inheritance: ["AD", "AR"]
     classification_mode: "simple"
     repeat_mode: "sum_without_interruptions"
     genotype_display: "pathogenic_only"
     orientation: "FW"
 
     motif_properties:
-        # BED : MOTIFS=GCN (N = A/C/G/T) → compte tous les codons alanine.
         pathogenic_motifs: ["GCN"]
         pure_only: false
 
@@ -871,30 +1013,29 @@ OPMD_PABPN1:
     thresholds:
         GCN:
             "normal": [0, 10]
-            # GCN[11] : allèle étendu selon GeneReviews, intermédiaire selon STRchive.
-            "pathogenic_incomplete": [11, 11]
-            "pathogenic": [12, null]
+            "pathogenic": [11, null]
 
     structure_rules: []
 
 
 DM1_DMPK:
+    # CTG in the orientation of the gene (BED: CAG on the + strand → RC =
+    # CTG). Interruptions (CCG, CGG, CTC…) are counted in the total;
+    # pure_only displays "pure (total)".
     source:
         documents:
             - name: "GeneReviews DM1 (NBK1165)"
               version: "11-2024"
-            - name: "STRchive dm1_dmpk"
-              version: "10-2026"
+            - name: "HAS - Volet 2"
+              version: "07-2024"
 
+    inheritance: ["AD"]
     classification_mode: "simple"
     repeat_mode: "sum_with_interruptions"
     genotype_display: "pathogenic_only"
     orientation: "RC"
 
     motif_properties:
-        # BED : CAG (brin +) → RC = CTG (sens du gène).
-        # Interruptions (CCG, CGG, CTC…) comptées dans le total ;
-        # pure_only affiche « pur (total) ».
         pathogenic_motifs: ["CTG"]
         pure_only: true
 

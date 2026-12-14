@@ -12,7 +12,7 @@ GLOBAL_KEYS = {"label_priority", "low_depth_threshold"}
 
 LOCUS_KEYS = {
     "source", "classification_mode", "repeat_mode", "genotype_display",
-    "orientation", "motif_properties", "thresholds", "structure_rules",
+    "orientation", "motif_properties", "thresholds", "structure_rules", "inheritance",
 }
 
 MOTIF_PROPERTY_KEYS = {

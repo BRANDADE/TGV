@@ -111,7 +111,7 @@ L'archive **{id}-QC.zip** (générée par le builder) contient :
 
 TGV est configurable grâce aux fichiers du répertoire **`configs/`** :
 
-* **`clinical_thresholds.yaml`** : Fichier de référence clinique. Il définit, pour chaque maladie/locus (TRID), les plages de répétitions permettant de classer les allèles ainsi que l'orientation du brin (directe ou reverse-complement). Il est **validé au chargement** : une erreur (label absent de `label_priority`, borne invalide, orientation manquante…) bloque l'analyse ; les trous et chevauchements de plages sont signalés.
+* **`clinical_thresholds.yaml`** : Fichier de référence clinique. Il définit, pour chaque maladie/locus (TRID), les groupes de motifs, l'unité de comptage (avec ou sans interruptions), les plages de répétitions et les règles structurales permettant de classer les allèles, l'orientation du brin (directe ou reverse-complement), le mode de transmission et les sources des seuils. La version livrée (v3, 12-2026) couvre 24 loci ; son mode d'emploi est en tête du fichier. Il est **validé au chargement** : une erreur (label absent de `label_priority`, borne invalide, orientation manquante…) bloque l'analyse ; les trous et chevauchements de plages sont signalés.
 * **`buttons_panel.yaml`** : Panels de loci sélectionnables en un clic (ex : « Ataxie »), également utilisés par la CLI.
 * **`trid_aliases.yaml`** : Correspondance entre les identifiants d'un autre catalogue TRGT (ex : catalogue public) et les blocs de `clinical_thresholds.yaml`.
 * **`trgt_params.json5`** : Paramètres de `trgt genotype` et `trgt plot` utilisés par `tgv_inputs_builder.py` (obligatoire : sans lui, le builder s'arrête plutôt que de lancer TRGT avec le preset par défaut `wgs`).
@@ -139,9 +139,11 @@ Ces fichiers contiennent la version et le commit de TGV, l'empreinte SHA-256 de 
 
 ### ⚠️ Limites connues
 
-* Les règles cliniques suivantes restent à arbitrer par les biologistes et ne sont pas modifiées par le code : SCA1 (toute interruption rend un allèle de 39–44 unités « normal », GeneReviews ne retient que les interruptions CAT), FGF14 (expansions GAA non pures), FXN (`protective_motifs` non utilisé), écarts de seuils avec GeneReviews.
-* La règle de profondeur (seuil par allèle) pénalise les homozygotes, dont les lectures sont réparties entre deux allèles identiques.
-* `clinical_thresholds.yaml` comporte des trous (RFC1 < 200, SCA7 20–27, SCA36 15–649…) et un chevauchement (FMR1 = 200) : les valeurs concernées sont classées `unclassified`.
+* Les règles structurales testent la présence d'une interruption, quel que soit son motif : à SCA1, un allèle de 39–44 unités interrompu est « intermédiaire » même si l'interruption n'est pas un CAT.
+* Les motifs sont sommés sur tout l'allèle, pas sur le plus long segment pur (FGF14, RFC1…). À HTT, un allèle portant un CAA-CAG dupliqué est surestimé de 2 unités. À SCA37, la position de l'ATTTC dans le tract ATTTT n'est pas vérifiée.
+* `protective_motifs` (FXN) n'est pas utilisé ; l'intervalle ALLR de TRGT est affiché mais n'intervient pas dans la classification ; le mode de transmission n'est pas encore exporté.
+* La classification est faite allèle par allèle : la conclusion génotypique (porteur hétérozygote à un locus récessif, par exemple) reste au biologiste.
+* Un allèle étendu peu ou pas couvert peut donner un faux homozygote : les homozygoties apparentes aux loci à grandes expansions relèvent d'un contrôle par une autre méthode.
 * PySimpleGUI-4-foss est un miroir figé de PySimpleGUI 4, sans mises à jour.
 
 ---
@@ -216,7 +218,7 @@ Aimed at bioinformaticians or server environment usage.
 
 ### ⚙️ Configuration & Customization
 
-* **`clinical_thresholds.yaml`**: Defines clinical repeat ranges and motif strand orientation; validated on load (errors block the analysis, gaps/overlaps are reported and yield `unclassified`).
+* **`clinical_thresholds.yaml`**: Defines, per locus, motif groups, counting unit, repeat ranges, structural rules, strand orientation, mode of inheritance and threshold sources (shipped version: v3, 12-2026, 24 loci; usage notes at the top of the file); validated on load (errors block the analysis, gaps/overlaps are reported and yield `unclassified`).
 * **`buttons_panel.yaml`**: Allows customizing the GUI with dynamic buttons for specific gene panels (e.g., "Ataxias").
 * **`trid_aliases.yaml`**: Maps TRIDs of other TRGT catalogs (e.g., the public catalog) to `clinical_thresholds.yaml` blocks.
 * **`trgt_params.json5`**: TRGT parameters used by `tgv_inputs_builder.py` (required).
@@ -232,7 +234,7 @@ For full auditability, **TGV** generates timestamped logs in the `logs/` subdire
 *   **Data Preparation (Builder)**: `tgv_input_builder.YYYYMMDDHHMMSS.log`
 *   **CLI**: console output.
 
-Known limitations (clinical rules for SCA1/FGF14/FXN, depth rule for homozygotes, gaps in `clinical_thresholds.yaml`, frozen PySimpleGUI-4-foss) are listed in the French section. Tests: `pip install -r requirements-dev.txt && ruff check . && pytest`.
+Known limitations (structural rules test any interruption, not only CAT at SCA1; motifs summed over the whole allele; allele-level classification; apparent homozygosity at large-expansion loci; frozen PySimpleGUI-4-foss) are listed in the French section. Tests: `pip install -r requirements-dev.txt && ruff check . && pytest`.
 
 </details>
 

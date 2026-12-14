@@ -55,7 +55,7 @@ def test_export_is_idempotent_and_clean(tmp_path, run_zip):
     s10_sca2 = next(r for r in second if r["sample_id"] == "S10" and r["Locus"] == "SCA2 (ATXN2)")
     assert s10_sca2["Depth"] == "20 / 30"
     assert s10_sca2["Genotype"] == "22 / 40"
-    assert s10_sca2["Classification"] == "normal / pathogenic_complete"
+    assert s10_sca2["Classification"] == "normal / pathogenic"
     assert s10_sca2["Comments"] == "Low coverage"
 
 
