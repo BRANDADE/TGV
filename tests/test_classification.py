@@ -51,7 +51,7 @@ def test_overlapping_ranges_are_unclassified(analyze):
 def test_ranges_around_overlap_still_classified(analyze):
     line = record("FXS_FMR1", ["CGG"], [Call("CGG" * 199), Call("CGG" * 201)])
     r = analyze([line])["FXS_FMR1"]
-    assert (r.classification1_raw, r.classification2_raw) == ("premutation", "pathogenic_complete")
+    assert (r.classification1_raw, r.classification2_raw) == ("premutation", "pathogenic")
 
 
 def test_motif_discordance_keeps_locus_as_unclassified(analyze):

@@ -64,14 +64,14 @@ def test_public_catalog_atxn2_rc_rotation(analyze):
     # Catalogue public : ID=ATXN2;MOTIFS=GCT → RC 'AGC', rotation de 'CAG'
     r = _public(analyze, "ATXN2", ["GCT"], [Call("GCT" * 22), Call("GCT" * 40)])
     assert (r.genotype1_raw, r.genotype2_raw) == ("22", "40")
-    assert (r.classification1_raw, r.classification2_raw) == ("normal", "pathogenic_complete")
+    assert (r.classification1_raw, r.classification2_raw) == ("normal", "pathogenic")
 
 
 def test_public_catalog_exact_motif_after_rc(analyze):
     # C9ORF72 : GGCCCC → RC 'GGGGCC', identique au YAML (alias seul, pas de renommage)
     r = _public(analyze, "C9ORF72", ["GGCCCC"], [Call("GGCCCC" * 2), Call("GGCCCC" * 40)])
     assert r.locus == "FTDALS1 (C9orf72)"
-    assert (r.classification1_raw, r.classification2_raw) == ("normal", "pathogenic_complete")
+    assert (r.classification1_raw, r.classification2_raw) == ("normal", "pathogenic")
 
 
 def test_resolve_panel_with_aliases():

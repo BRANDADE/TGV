@@ -69,7 +69,7 @@ def thresholds_sha256():
 
 
 def format_source(source):
-    """Champ 'source' d'un bloc YAML → 'HAS - Volet 1 (02-2025); Benkirane et al. (2025)'."""
+    """Champ 'source' d'un bloc YAML → 'HAS - Volet 1 (01-2024); Benkirane et al., Genet Med (2025)'."""
     if not isinstance(source, dict):
         return ""
     entries = []
